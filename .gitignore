@@ -1,4 +1,5 @@
 .env
 .venv/
+.venv-sparse/
 __pycache__/
 data/
