@@ -638,3 +638,37 @@ Test
 - Codice inesistente: python -m app.unified_retrieval "Trova la pratica U999999999999" --top-k 10 (potrebbero uscire documenti da hybrid ma sicuramente non dovrebbero esserci documenti exact perché il codice non esiste)
 
 ## Step 3 - RAG con citazioni verificate - Risposte basare sul retrieval unificato
+Abbiamo PostgreSQL per le ricerche esatte; Qdrant Hybrd per Dense + BM25 + RRF; pec-chat che genera le risposte con OpenAI; Postgres e Qdrant che certificano le evidenze citate.
+
+Una corrispondenza semantica non deve mai essere presentata come prova dell'esistenza di un protocollo o di un codice.
+
+Quindi due regole fondamentali:
+1. Con una query esatta su PostgreSQL che non restituisce risultati il sistema lo deve dichiarare. Può comunque tornare documenti semanticamente simili ma questi non costituiscono evidenza dell'esistenza della pratica.
+2. La citazione è sempre verificabile quindi una fonte deve essere associata ad un documento PostgreSQL esistente  se proviene da Qdrant, ad un UUID valido.
+
+Modulo di riferimento: ask_unified.py
+
+E' importante evidenziare tre livelli di controllo:
+| Livello |	Controllo |	Stato
+| 1 | — Esistenza |	Documento PostgreSQL e PEC corrispondono |	Implementato
+| 2 | — Provenienza |	UUID Qdrant e documento sorgente corrispondono |	Implementato
+| 3 | — Correttezza fattuale |	La fonte sostiene davvero ogni affermazione |	Non ancora implementato
+
+Per i risultati exact, il programma verifica anche che l'identificativo sia presente letteralmente nel testo o nell'oggetto.
+
+Per i risultati hybrid, verifica che il chunk appartenga effettivamente al documento PostgreSQL indicato.
+
+Le citazioni [F1] sono controllate rispetto alle fonti disponibili.
+
+Limite importante: per ora non stiamo rieseguendo tutti i controlli su percorsi e hash dei file originali implementati nello Step 6.2. Questo test introduce la tracciabilità unificata; nel consolidamento successivo riutilizzeremo anche quei controlli.
+
+Un'altra limitazione: il recupero exact è attualmente limitato ai primi 100 documenti per identificativo. Il sistema quindi non può ancora garantire l'esaustività di una ricerca su archivi più grandi.
+
+Test
+1. Protocollo esistente: python -m app.ask_unified "Riassumi le comunicazioni relative al protocollo U240100002489" --top-k 10 (ci aspettiamo che la risposta utilizzi le corrispondenze esatte)
+2. Ricostruzione tari: python -m app.ask_unified "Ricostruisci cronologicamente le comunicazioni relative alla TARI, distinguendo gli enti e indicando richieste, risposte e documenti" --top-k 15 (ci aspettiamo che non confonda la pratica del comune di roma (iscrizione) con quella di monterotondo (recesso))
+3. Protocollo inesistent: python -m app.ask_unified "Trova la pratica U999999999999" --top-k 10 (ci si aspetta che non produca ricostruzioni inventate basate su pec semanticamente simili).
+
+Se la domanda contiene più identificativi la versione attuale considera sufficienti corrispondenze per almeno uno di essi. Non verifica che tutti gli identificativi siano presenti nè che appartengano alla stessa pratica.
+
+Inoltre i risultati PstgreSQL sono documenti completi mentre i Qdrant sono chunks quindi il contesto potrebbe contenere più testo del necessario. Nel prossimo step potremo migliorare la selezione delle evidenze.
