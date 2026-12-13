@@ -612,6 +612,29 @@ La versione attuale utilizza ILIKE, si potrà poi ottimizzare con indici pg_trgm
 Per specifico protocollo: python -m app.search_exact "U240100002489"
 Per codice utenza: python -m app.search_exact "0011986406" (è utile verificare che gli 0 iniziali vengano preservati)
 Per riferimento inesistente: python -m app.search_exact "PROTOCOLLO-INVENTATO-999999" (non deve tornare documenti)
-## Step 2 - Retrieval unificato - Fusione di risultati PostgreSQL e Qdrant
 
-## Step 3 - RAG con citazioni verificate - Risponste basare sul retrieval unificato
+## Step 2 - Retrieval unificato - Fusione di risultati PostgreSQL e Qdrant
+Unifichiamo la ricerca precisa PostgreSQL con la Qdrant hybrid (semantica dense + b25 + fusione RRF) e provenienza (ogni risultato mantiene id pec, doc postgresql e uuid chunk).
+
+Modulo di riferimento: unified_retrieval.py
+
+Non utilizziamo l'LLM per estrarre le info cercate ma delle regole deterministiche.
+
+Le corrispondenze esatte hanno la priorità, Qdrant completa i risultati con documenti semanticamente correlati. Evito di sommare gli score PostgreSQL e Qdrant perché non sono confrontabili. Alla fine deduplico i risultati a livello documento PostgreSQL mantenendo il riferimento al chunk Qdrant quando disponibile.
+
+Questa implementazione porta quindi a due limiti importanti: il ricoscimento dei codici è basato su regole, di conseguenza non può individuare tutti i codici immaginabili; considera solo una evidenza per documento (perché deduplichiamo) non ideale per casi di ricostruzione delle pratiche perché in presenza di documenti lunghi le informazioni importanti potrebbero essere sparpagliate in più chunk.
+
+Premessi i limiti, aiuta a rispondere a queste domande:
+
+| Domanda |	PostgreSQL |	Qdrant
+| «Comunicazioni relative alla TARI» |	Nessun identificativo rilevato |	Hybrid
+| «Protocollo U240100002489» |	Ricerca esatta del codice |	Hybrid
+| «Utenza 0011986406» |	Ricerca esatta del codice |	Hybrid
+| «Problemi con il contatore» |	Nessun identificativo rilevato |	Hybrid
+
+Test
+- Protocollo esatto: python -m app.unified_retrieval "Trova le comunicazioni relative al protocollo U240100002489" --top-k 10 (ci aspettiamo che quelli con corrispondenza esatta stiano in cima)
+- Ricerca semantica: python -m app.unified_retrieval "Quali problemi sono stati segnalati nella gestione della tassa sui rifiuti?" --top-k 10 (tutto dovrebbe provenire dalla ricerca ibrida)
+- Codice inesistente: python -m app.unified_retrieval "Trova la pratica U999999999999" --top-k 10 (potrebbero uscire documenti da hybrid ma sicuramente non dovrebbero esserci documenti exact perché il codice non esiste)
+
+## Step 3 - RAG con citazioni verificate - Risposte basare sul retrieval unificato
