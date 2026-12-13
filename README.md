@@ -592,3 +592,26 @@ Facciamo tre test:
 3. Ricostruzione di una pratica (cerchiamo informazioni relative alla stessa vicenda) python -m app.compare_retrieval "Richiesta di copia conforme del bollettino TARI e risposta dell'ente" --top-k 10
 
 4. Argomento differente (verifica che il retrieval distingue correttamente le comunicazioni tari da quelle elettriche) python -m app.compare_retrieval "Richiesta di allaccio del contatore elettrico" --top-k 5
+
+# Implementazione retrieval
+Facciamo in tre step.
+
+## Step 1 - Ricerca esatta con PotgreSQL - Identificazione tramite protocolli e codici
+
+Cerchiamo nei testi indicizzabili e nei campi oggetto.
+
+Modulo di riferimento: search_exact.py
+
+E' importante perché possiamo individuae i documenti che hanno letteralmente il valore cercato. Con l'ibrida andimo invece a ricercar risultati pertinenti.
+
+Questo tipo di ricerca è perfetta per query come "Trova tutte le comunicazioni relative al potocollo XXXX". 
+
+La versione attuale utilizza ILIKE, si potrà poi ottimizzare con indici pg_trgm
+
+### Test
+Per specifico protocollo: python -m app.search_exact "U240100002489"
+Per codice utenza: python -m app.search_exact "0011986406" (è utile verificare che gli 0 iniziali vengano preservati)
+Per riferimento inesistente: python -m app.search_exact "PROTOCOLLO-INVENTATO-999999" (non deve tornare documenti)
+## Step 2 - Retrieval unificato - Fusione di risultati PostgreSQL e Qdrant
+
+## Step 3 - RAG con citazioni verificate - Risponste basare sul retrieval unificato
