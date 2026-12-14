@@ -672,3 +672,29 @@ Test
 Se la domanda contiene più identificativi la versione attuale considera sufficienti corrispondenze per almeno uno di essi. Non verifica che tutti gli identificativi siano presenti nè che appartengano alla stessa pratica.
 
 Inoltre i risultati PstgreSQL sono documenti completi mentre i Qdrant sono chunks quindi il contesto potrebbe contenere più testo del necessario. Nel prossimo step potremo migliorare la selezione delle evidenze.
+
+# Introduciamo estrazione entità ed eventi
+Per ora estraiamo, in seguito collegheremo fra loro per costruire il knowledge graph.
+
+Modulo di riferimento: extraction_schema.py. Ci consente di modellare le classi per rappresentare entità, eventi e documenti
+
+Modulo di riferimento per l'estrazione delle entità con Open AI: extract_entities.py. Ci offre lo strumento per estrarre dal testo oggetti Pydantic DocumentExtraction.
+
+Per il primo test individuiamo l'id del messaggio relativo alla tari con
+docker exec pec-postgres psql -U pec_user -d pec_intelligence -c "SELECT d.id, d.document_type, p.subject FROM documents d JOIN pec_messages p ON p.id = d.pec_id WHERE d.document_type = 'message' AND p.subject ILIKE '%copie conformi documenti Ta.Ri.%' ORDER BY d.id;"
+
+Nel mio caso: 7
+
+Eseguo quindi python -m app.extract_entities --document-id 7
+
+Aggiorno il db per creare le strutture in cui salvare i json delle estrazioni (necessario ora che siamo in fase di definizione): Get-Content .\db\005_document_extractions.sql -Raw |
+    docker exec -i pec-postgres `
+    psql -v ON_ERROR_STOP=1 -U pec_user -d pec_intelligence
+
+Modulo di riferimento per il salvataggio delle estrazioni: persist_extraction.py
+Tet con python -m app.persist_extraction --document-id 7
+
+Se nell'estrazione si generano delle voci con needs_review potrebbe essere che l'LLM ha parafrasato o modificato il testo presente nel documento. In questo caso il verificatore lo segnala come non corrispondent. Per questi casi possiamo utilizzare un modulo simile a repair_extraction.py per impostare come valida la citazione (non è un modulo generico!! serve per sistemare la specifica anomalia riscontrata perché verificando il testo ho notato che non è identica ma simile al testo presente nel documento).
+Lacio la riparazione con python -m app.repair_extraction --extraction-id 1 
+
+Se mi segnala un errore, posso utilizzare la diagnostica con python -m app.diagnose_extraction --extraction-id 1
