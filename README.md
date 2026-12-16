@@ -843,3 +843,11 @@ Modulo di persistenza: persist_daticert.py
 $archive = "C:\Users\Samue\Downloads\pec"
 python -m app.persist_daticert --document-id 175 --archive-root $archive
 python -m app.persist_daticert --document-id 185 --archive-root $archive
+
+# Creazione orchestratore
+Modulo di riferimento: pipeline_orchestrator.py
+Il modulo utilizza internamente i lock di sessione postgresql
+
+- Test dry-run (nessuna scrittura su postgresql e nessuna esecuzione): python -m app.pipeline_orchestrator --demo --dry-run (verifico che non abbia scritto con docker exec pec-postgres psql -U pec_user -d pec_intelligence -c "SELECT COUNT(*) FROM pipeline_jobs WHERE stage = 'demo';")
+- Test retry automatico: python -m app.pipeline_orchestrator --demo --max-attempts 3 (fallisce al primo e completa al secondo)
+- Test di idempotenza tra run: python -m app.pipeline_orchestrator --demo --max-attempts 3 (deve dire che è già disponibile, verifico con docker exec pec-postgres psql -U pec_user -d pec_intelligence -c "SELECT id, run_id, stage, status, attempts, error_message FROM pipeline_jobs WHERE stage = 'demo' ORDER BY id;")
