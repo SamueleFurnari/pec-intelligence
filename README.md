@@ -729,3 +729,57 @@ Al momento non introduciamo Neo4j, restiamo su PostgreSQL. Abbiamo tre livelli:
 - Relazioni (graph_edges, collegamenti documentati fra nodi)
 
 Creiamo le relazioni con 008_graph_edges.sql
+
+# Generazione controllata delle prime relazioni
+Popoliamo graph_edges creiamo solamente relazioni candidate supportate da evidenze documentali senza fusioni automatiche e senza OpenAI.
+
+Modulo di riferimento: generate_graph_edges.py che lanciamo con python -m app.generate_graph_edges --extraction-id 1
+
+# Relazioni documentali tipizzate
+Introduciamo la relazione documento-menzione (script 009_document_graph_edges.sql)
+Modulo di riferimento: generate_document_edges.py (python -m app.generate_document_edges --document-id 7)
+
+# Validazione e promozione controllata delle relazioni del Knowledge Graph.
+Per ogni arco:
+1. Recuperiamo il documento originale e la menzione collegata.
+2. Verifichiamo che documento, estrazione e revisione siano coerenti.
+3. Controlliamo il valore della menzione contro il campo documentale appropriato.
+4. Promuoviamo l'arco a verified soltanto se tutti i controlli passano.
+5. In caso contrario lo lasciamo proposed, registrando il motivo.
+
+Modulo di riferimento: verify_document_edges.py (testabile con python -m app.verify_document_edges --document-id 7)
+
+Con questo modo semplice di verifica, possiamo affermare:
+| Relazione verificata | Cosa possiamo affermare
+| Mittente dichiarato | La PEC dichiara quell'indirizzo come mittente originale
+| Destinatario | L'indirizzo compare nei destinatari
+|Protocollo | Il codice compare nell'oggetto
+|Utenza | Il numero compare con un riferimento esplicito all'utenza/conto
+| Identificativo | Il codice compare nell'oggetto e nel testo
+
+Non abbiamo ancora dimostrato la proprietà di un indirizzo PEC, la titolarità giuridica di un'utenza o l'equivalenza fra due organizzazioni.
+
+Inoltre, lo stato verified riguarda la relazione e la sua evidenza, non la correttezza dell'intera pratica amministrativa.
+
+# Lettura del grafo
+L'esplorazione ci consente di rispondere a domande come "Quali soggetti, indirizzi, protocolli e utenze sono collegati alla PEC del documento 7? Quali evidenze giustificano ciascun collegamento?".
+
+Non facciamo uso di LLM.
+
+Modulo di riferimento: query_graph.py (python -m app.query_graph --document-id 7)
+
+Il modulo controlla:
+- L'arco appartenga al documento richiesto.
+- La menzione appartenga alla stessa estrazione e revisione.
+- L'hash del documento corrisponda al testo utilizzato per l'estrazione.
+- L'evidenza sia presente e contenga il valore atteso.
+- Il tipo di relazione sia coerente con quello registrato nell'evidenza.
+
+Aggiungiamo il riconoscimento delle ricevute. Lo facciamo direttamente con le informazioni contenute nei file di pec.
+
+Modulo di supporto pec_receipt_parser.py
+
+# Linking ricevute
+Con script 010_pec_receipt_links.sql censiamo le tabelle per memorizzare i riferimenti alle ricevute ed i link fra di esse.
+
+Modulo di riferimento: link_pec_receipts.py (python -m app.link_pec_receipts --acceptance-id 175 --delivery-id 185)

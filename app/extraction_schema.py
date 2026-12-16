@@ -30,6 +30,7 @@ class EventType(str, Enum):
     PAYMENT_CONFIRMED = "payment_confirmed"
     ACTIVATION = "activation"
     TERMINATION = "termination"
+    ACCEPTANCE_RECEIPT = "acceptance_receipt"
     DELIVERY_RECEIPT = "delivery_receipt"
     OTHER = "other"
 
