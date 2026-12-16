@@ -1,0 +1,18 @@
+{
+  "extraction_id": 1,
+  "document_id": 7,
+  "issues": [
+    {
+      "code": "REQUEST_CLASSIFICATION",
+      "severity": "review",
+      "event_index": 1,
+      "message": "Distinguere richiesta formale, invito e raccomandazione"
+    },
+    {
+      "code": "REFERENCE_DATE_AS_EVENT_DATE",
+      "severity": "review",
+      "event_index": 1,
+      "message": "La data 08/01/2024 potrebbe riferirsi alla richiesta precedente e non all'evento descritto."
+    }
+  ]
+}

@@ -698,3 +698,34 @@ Se nell'estrazione si generano delle voci con needs_review potrebbe essere che l
 Lacio la riparazione con python -m app.repair_extraction --extraction-id 1 
 
 Se mi segnala un errore, posso utilizzare la diagnostica con python -m app.diagnose_extraction --extraction-id 1
+
+# Introduzione validazione semantica separata dall'estrazione
+Serve per evitare situazioni del tipo: l'llm estrae come organizzazione "AMA SpA" e "AMA Roma", prese così potrebbero essere erroneamente associate a due entità diverse.
+
+Cominciamo con regole deterinistiche, non tiriamo in ballo l'LLM.
+
+Modulo di supporto: validate_semantics.py
+
+Esecuzione con python -m app.validate_semantics --extraction-id 1
+
+Agguingiamo una tabella extraction_revisions ed il moduilo revise_extraction.py che utilizziamo come primo tentativo di revisione. La tabella conterrà la storia delle revisioni. Il modulo non modifica i json originali.
+
+Eseguiamo con python -m app.revise_extraction --extraction-id 1
+
+Per risolvere i problemi di differenza fra organizzaioni (provocati ad esempio dal fatto che il modello li trova nel documento con due diciture diverse): estraiamo, facciamo entity resolution (confronto nomi, identificativi, contesto documentale), otteniamo una possibile equivalenza (da confermare, rifiutare o lasciare in sospeso); scritura dell'entità consolidata nel knowledge graph.
+
+Creiamo per questo la tabella canonical_entities legata con n entity_mentions che rappresentano i valori estratti dai documenti. (script 007_entity_resolution.sql)
+
+Cominciamo con l'importazione idempotente delle menzioni dalla revisione validata quindi il giro è: document_extraction (l'AI estrae entità dal documento) -> extracion_revisions (ultima revisione validata) -> entity_mentions (entità estratte, identificativi, evidenza, provenienza)
+
+Modulo di supporto: import_entity_mentions.py da eseguire con python -m app.import_entity_mentions --extraction-id 1
+
+Con generate_entity_candidates.py generiamo possibili candidati a fusione.
+
+# Modellazione del knowledge graph
+Al momento non introduciamo Neo4j, restiamo su PostgreSQL. Abbiamo tre livelli:
+- Menzioni (entity_mentions, info estratte dai documenti)
+- Identità (canonical_entities, soggetti e oggetti consolidati)
+- Relazioni (graph_edges, collegamenti documentati fra nodi)
+
+Creiamo le relazioni con 008_graph_edges.sql
