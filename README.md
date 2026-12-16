@@ -783,3 +783,18 @@ Modulo di supporto pec_receipt_parser.py
 Con script 010_pec_receipt_links.sql censiamo le tabelle per memorizzare i riferimenti alle ricevute ed i link fra di esse.
 
 Modulo di riferimento: link_pec_receipts.py (python -m app.link_pec_receipts --acceptance-id 175 --delivery-id 185)
+
+# Prima ricostruzione cronologia senza uso dell'AI
+
+Modulo build_case_timeline.py (python -m app.build_case_timeline --acceptance-id 175 --delivery-id 185 --response-id 7)
+
+Corrisponde alla creazione della pratica: un contenitore di documenti ed eventi con un identificativo stabile e uno stato indipendente dalle PEC.
+
+Creiamo tabelle di persistenza con 011_cases.sql
+
+Modulo di riferimento per creazione pratica: create_case.py
+
+Modulo di riferimento per interrogazione pratica: query_case.py
+
+# Integrazione degli eventi amministrativi nella cronologia
+Modulo di riferimento: query_case_events.py
