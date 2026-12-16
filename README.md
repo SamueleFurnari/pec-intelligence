@@ -798,3 +798,48 @@ Modulo di riferimento per interrogazione pratica: query_case.py
 
 # Integrazione degli eventi amministrativi nella cronologia
 Modulo di riferimento: query_case_events.py
+
+# Costruzione della pipeline automatica
+Garantiamo l'idempotenza di ogni fase con:
+
+| Fase | Identificativo di lavoro | Condizione di riutilizzo |
+| Importazione PEC | ID PEC | Metadati e contenuto invariati |
+| Docling | ID documento + hash | File e versione estrattore invariati |
+| Qdrant | ID documento + hash + versione indice | Vettori sincronizzati |
+| Estrazione AI | ID documento + hash + versione schema/modello | Estrazione valida disponibile |
+| Knowledge Graph | ID estrazione + revisione | Relazioni già elaborate |
+| Pratiche | Chiave pratica + evidenze | Collegamenti già presenti |
+
+Creiamo il registro della pipeline con 012_pipeline_jobs.sql in cui run rappresenta l'esecuzione complessiva della pipeline, un job rappresenta una singola operazione.
+
+Modulo di riferimento: pipeline_registry.py
+
+# Lettura daticert.xml per correlazione sicura
+Modulo di riferimento: inspect_daticert.py
+
+ci serve la libreria defusedxml (pip install defusedxml)
+
+Invochiamo con due pec
+
+$archive = "C:\Users\Samue\Downloads\pec"
+
+python -m app.inspect_daticert --document-id 175 --archive-root $archive
+python -m app.inspect_daticert --document-id 185 --archive-root $archive
+
+Modulo partse daticert: daticert_parser.py
+
+Dall'esecuzione di due daticert.xml relativi alla stessa pec ci aspettiamo:
+- Documento 175: acceptance_receipt.
+- Documento 185: delivery_receipt.
+- Stesso original_message_id.
+- Stesso rfc_message_id.
+- Mittente e destinatari originali coincidenti.
+- Date diverse, coerenti con accettazione e consegna.
+
+Con lo script 013_pec_daticert_extractions.sql creiamo le strutture per conservare i daticert
+
+Modulo di persistenza: persist_daticert.py
+
+$archive = "C:\Users\Samue\Downloads\pec"
+python -m app.persist_daticert --document-id 175 --archive-root $archive
+python -m app.persist_daticert --document-id 185 --archive-root $archive

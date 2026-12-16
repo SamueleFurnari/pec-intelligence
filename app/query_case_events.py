@@ -1,4 +1,5 @@
 # Recupera gli eventi amministrativi associati a una pratica PEC e costruisce la cronologia integrata.
+import hashlib
 import argparse
 import json
 from datetime import datetime
@@ -21,11 +22,23 @@ TECHNICAL_TYPES = {
 ROME = ZoneInfo("Europe/Rome")
 
 
+
 def load_latest_extraction(document_id):
     """
-    Recupera l'ultima estrazione verificata,
-    preferendo la revisione più recente.
+    Recupera l'estrazione corrente del documento.
+
+    Requisiti:
+    - hash del testo corrispondente;
+    - validazione delle evidenze;
+    - preferenza per l'ultima revisione;
+    - nessuna chiamata Azure.
     """
+
+    document = load_document(document_id)
+
+    current_hash = hashlib.sha256(
+        document["text"].encode("utf-8")
+    ).hexdigest()
 
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -50,12 +63,13 @@ def load_latest_extraction(document_id):
                     LIMIT 1
                 ) r ON TRUE
                 WHERE e.document_id = %s
+                  AND e.source_sha256 = %s
                 ORDER BY
                     e.extracted_at DESC,
                     e.id DESC
                 LIMIT 1
                 """,
-                (document_id,),
+                (document_id, current_hash),
             )
 
             row = cur.fetchone()
@@ -83,8 +97,6 @@ def load_latest_extraction(document_id):
 
     extraction = DocumentExtraction.model_validate(data)
 
-    document = load_document(document_id)
-
     errors = validate_evidence(
         extraction,
         document,
@@ -104,6 +116,7 @@ def load_latest_extraction(document_id):
     }
 
 
+
 def administrative_events(case):
     results = []
 
@@ -121,14 +134,31 @@ def administrative_events(case):
             if event.type.value in TECHNICAL_TYPES:
                 continue
 
-            # Evita di duplicare nella cronologia
-            # la semplice trasmissione PEC.
-            if (
-                event.type.value == "communication"
-                and document_event["event_type"]
-                in TECHNICAL_TYPES
-            ):
-                continue
+            # Escludiamo dalla cronologia amministrativa
+            # le comunicazioni che descrivono soltanto
+            # il trasporto tecnico PEC.
+
+            if event.type.value == "communication":
+                description = event.description.casefold()
+
+                technical_phrases = (
+                    "messaggio pec inviato",
+                    "ricevuta di accettazione",
+                    "ricevuta di avvenuta consegna",
+                    "messaggio originale è incluso in allegato",
+                    "accettato dal sistema",
+                    "correttamente consegnato",
+                )
+
+                if (
+                    document_event["event_type"]
+                    in TECHNICAL_TYPES
+                    or any(
+                        phrase in description
+                        for phrase in technical_phrases
+                    )
+                ):
+                    continue
 
             event_date = (
                 local_datetime(event.event_date)
